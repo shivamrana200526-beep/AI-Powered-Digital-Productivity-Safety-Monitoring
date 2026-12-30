@@ -190,8 +190,33 @@ window.loginAsDemoParent = async function() {
   }
 };
 
-window.handleSocialLogin = function(provider) {
-  window.loginAsDemoParent();
+window.handleSocialLogin = async function(provider) {
+  if (authError) authError.classList.add('hidden');
+  if (provider !== 'Google') {
+    if (authError) {
+      authError.innerText = `${provider} Sign-In is not configured yet. Please use Google, Email/Password, or 1-Click Demo Login.`;
+      authError.classList.remove('hidden');
+    }
+    return;
+  }
+
+  try {
+    const res = await fetch(`${API_BASE}/auth/google/status`);
+    const data = await res.json();
+    if (!data.enabled) {
+      if (authError) {
+        authError.innerText = 'Google Sign-In needs GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET configured on the server. Use Email/Password or 1-Click Demo Login for now.';
+        authError.classList.remove('hidden');
+      }
+      return;
+    }
+    window.location.href = `${API_BASE}/auth/google?role=PARENT`;
+  } catch (err) {
+    if (authError) {
+      authError.innerText = 'Could not reach Google Sign-In endpoint. Please try again.';
+      authError.classList.remove('hidden');
+    }
+  }
 };
 
 window.togglePasswordVisibility = function(fieldId, btn) {
@@ -2123,9 +2148,28 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-// Auto-initialize on load if already authenticated, or if ?demo=1 query param is passed
+// Auto-initialize on load if already authenticated, or if ?oauth_token / ?demo=1 query param is passed
 (function initParentApp() {
   const urlParams = new URLSearchParams(window.location.search);
+  const oauthToken = urlParams.get('oauth_token');
+  const oauthError = urlParams.get('oauth_error');
+
+  if (oauthToken) {
+    authToken = oauthToken;
+    localStorage.setItem('parent_token', oauthToken);
+    window.history.replaceState({}, '', window.location.pathname);
+    initDashboard();
+    return;
+  }
+
+  if (oauthError) {
+    window.history.replaceState({}, '', window.location.pathname);
+    if (authError) {
+      authError.innerText = oauthError;
+      authError.classList.remove('hidden');
+    }
+  }
+
   if (urlParams.get('demo') === '1') {
     window.loginAsDemoParent();
   } else if (authToken) {

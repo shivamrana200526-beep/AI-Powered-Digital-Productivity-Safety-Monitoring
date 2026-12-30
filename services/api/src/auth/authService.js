@@ -98,6 +98,75 @@ export async function loginUser({ email, password }) {
 }
 
 export async function getUserById(id) {
-  const res = await query('SELECT id, role, name, email, created_at FROM users WHERE id = $1', [id]);
+  const res = await query(
+    'SELECT id, role, name, email, avatar_url, auth_provider, created_at FROM users WHERE id = $1',
+    [id]
+  );
   return res.rows[0] || null;
+}
+
+/**
+ * Creates or updates a user authenticated via Google OAuth 2.0 and stores profile in DB
+ */
+export async function upsertGoogleUser({ googleId, email, name, avatarUrl = null, role = 'STUDENT' }) {
+  const normalizedEmail = email.toLowerCase().trim();
+  const safeRole = role === 'PARENT' ? 'PARENT' : 'STUDENT';
+  const now = new Date().toISOString();
+
+  const existing = await query(
+    `SELECT * FROM users WHERE google_id = $1 OR email = $2 LIMIT 1`,
+    [googleId, normalizedEmail]
+  );
+
+  let userRecord;
+  if (existing.rows.length > 0) {
+    const row = existing.rows[0];
+    const nextProvider = row.auth_provider === 'local' ? 'local+google' : (row.auth_provider || 'google');
+    await query(
+      `UPDATE users
+       SET google_id = $1,
+           avatar_url = COALESCE($2, avatar_url),
+           auth_provider = $3,
+           name = COALESCE(NULLIF($4, ''), name),
+           updated_at = $5
+       WHERE id = $6`,
+      [googleId, avatarUrl, nextProvider, name || '', now, row.id]
+    );
+    userRecord = {
+      id: row.id,
+      role: row.role,
+      name: row.name || name || normalizedEmail.split('@')[0],
+      email: row.email,
+      avatar_url: avatarUrl || row.avatar_url || null,
+      auth_provider: nextProvider,
+    };
+  } else {
+    const id = uuidv4();
+    const displayName = (name && name.trim()) || normalizedEmail.split('@')[0];
+    // Sentinel non-bcrypt hash so OAuth-only accounts cannot be logged into via password
+    const oauthPasswordPlaceholder = '$oauth$google_no_local_password';
+    await query(
+      `INSERT INTO users (id, role, name, email, password_hash, google_id, avatar_url, auth_provider, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'google', $8, $8)`,
+      [id, safeRole, displayName, normalizedEmail, oauthPasswordPlaceholder, googleId, avatarUrl, now]
+    );
+    userRecord = {
+      id,
+      role: safeRole,
+      name: displayName,
+      email: normalizedEmail,
+      avatar_url: avatarUrl,
+      auth_provider: 'google',
+    };
+  }
+
+  // Record audit trail for Google login
+  await query(
+    `INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, timestamp, metadata_json)
+     VALUES ($1, $2, 'GOOGLE_OAUTH_LOGIN', 'USER', $2, $3, $4)`,
+    [uuidv4(), userRecord.id, now, JSON.stringify({ email: userRecord.email, role: userRecord.role })]
+  ).catch(() => {});
+
+  const token = generateToken(userRecord);
+  return { user: userRecord, token };
 }

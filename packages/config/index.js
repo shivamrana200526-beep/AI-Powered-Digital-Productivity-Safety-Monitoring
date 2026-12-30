@@ -28,6 +28,11 @@ export const config = {
   pairingCodeLength: 6,
   pairingCodeExpiryMinutes: 10,
 
+  // Google OAuth 2.0
+  googleClientId: process.env.GOOGLE_CLIENT_ID || '',
+  googleClientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+  googleRedirectUri: process.env.GOOGLE_REDIRECT_URI || '',
+
   // Heartbeat
   heartbeatIntervalMs: parseInt(process.env.HEARTBEAT_INTERVAL_MS || '30000', 10), // 30s
   heartbeatTimeoutMs: parseInt(process.env.HEARTBEAT_TIMEOUT_MS || '90000', 10), // 90s (device marked offline)

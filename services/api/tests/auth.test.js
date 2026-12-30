@@ -4,6 +4,8 @@ import { initDb, closeDb } from '../src/db/index.js';
 import {
   registerUser,
   loginUser,
+  upsertGoogleUser,
+  getUserById,
   generateToken,
   verifyToken,
 } from '../src/auth/authService.js';
@@ -94,5 +96,48 @@ test('Auth Service Tests', async (t) => {
       },
       { statusCode: 401 }
     );
+  });
+
+  await t.test('Creates and stores a new Google OAuth user in DB', async () => {
+    const googleId = `google_sub_${Date.now()}`;
+    const email = `google_parent_${Date.now()}@gmail.com`;
+    const result = await upsertGoogleUser({
+      googleId,
+      email,
+      name: 'Google Parent',
+      avatarUrl: 'https://example.com/avatar.png',
+      role: UserRole.PARENT,
+    });
+
+    assert.ok(result.token);
+    assert.equal(result.user.email, email);
+    assert.equal(result.user.role, UserRole.PARENT);
+    assert.equal(result.user.auth_provider, 'google');
+
+    const stored = await getUserById(result.user.id);
+    assert.equal(stored.email, email);
+    assert.equal(stored.avatar_url, 'https://example.com/avatar.png');
+    assert.equal(stored.auth_provider, 'google');
+  });
+
+  await t.test('Links Google OAuth to an existing local email account', async () => {
+    const email = `linked_${Date.now()}@gmail.com`;
+    const created = await registerUser({
+      email,
+      password: 'LocalPassword123!',
+      name: 'Existing User',
+      role: UserRole.STUDENT,
+    });
+
+    const linked = await upsertGoogleUser({
+      googleId: `google_sub_link_${Date.now()}`,
+      email,
+      name: 'Existing User',
+      avatarUrl: 'https://example.com/pic2.png',
+      role: UserRole.STUDENT,
+    });
+
+    assert.equal(linked.user.id, created.user.id);
+    assert.equal(linked.user.auth_provider, 'local+google');
   });
 });
