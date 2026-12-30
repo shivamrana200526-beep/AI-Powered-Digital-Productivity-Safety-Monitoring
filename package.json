@@ -25,6 +25,10 @@
     "education",
     "monitoring"
   ],
-  "author": "Google Deepmind Team",
-  "license": "MIT"
+  "author": "Shivam Rana",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shivamrana200526-beep/AI-Powered-Digital-Productivity-Safety-Monitoring.git"
+  }
 }
