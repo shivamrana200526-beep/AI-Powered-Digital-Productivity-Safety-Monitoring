@@ -110,13 +110,14 @@ test('Productivity Engine Tests', async (t) => {
       },
     ];
 
-    const summary = buildSessionSummary({ session, events, analyses });
+    const summary = buildSessionSummary({ session, events, analyses, studentName: 'Priya Sharma' });
 
     assert.ok(summary.breakdown);
     assert.ok(summary.timeline.length >= 4);
     assert.equal(summary.timeline[0].type, 'SESSION_START');
     assert.equal(summary.timeline[summary.timeline.length - 1].type, 'SESSION_END');
     assert.ok(summary.aiSummary.length > 0);
+    assert.ok(!summary.aiSummary.includes('Alex'));
     assert.ok(summary.recommendations.length > 0);
     assert.equal(summary.distractionExplanations.length, 1);
   });

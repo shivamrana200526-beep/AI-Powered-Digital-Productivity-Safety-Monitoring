@@ -54,10 +54,12 @@ export function calculateFocusScore({
 /**
  * Reconstructs timeline, durations, and metrics from raw activity events and AI analyses
  */
-export function buildSessionSummary({ session, events = [], analyses = [] }) {
+export function buildSessionSummary({ session, events = [], analyses = [], studentName = '' }) {
   const startedAt = new Date(session.started_at).getTime();
   const endedAt = session.ended_at ? new Date(session.ended_at).getTime() : Date.now();
   const durationMinutes = Math.max(0.5, (endedAt - startedAt) / (60 * 1000));
+  const resolvedName = (studentName || session.student_name || '').trim();
+  const firstName = resolvedName ? resolvedName.split(/\s+/)[0] : 'The student';
 
   let distractionMinutes = 0;
   let idleSecondsTotal = 0;
@@ -132,6 +134,7 @@ export function buildSessionSummary({ session, events = [], analyses = [] }) {
           riskLevel: analysis.risk_level,
         });
       } else if (analysis.category === 'POTENTIALLY_HARMFUL') {
+        distractionMinutes += intervalMinutes;
         safetyEventsCount++;
         safetyEvents.push({
           timestamp: event.timestamp,
@@ -167,10 +170,11 @@ export function buildSessionSummary({ session, events = [], analyses = [] }) {
     });
   }
 
-  const idleMinutes = idleSecondsTotal / 60;
+  const idleMinutes = Math.min(durationMinutes, idleSecondsTotal / 60);
+  const clampedDistractionMinutes = Math.min(durationMinutes, distractionMinutes);
   const breakdown = calculateFocusScore({
     sessionMinutes: durationMinutes,
-    distractionMinutes,
+    distractionMinutes: clampedDistractionMinutes,
     idleMinutes,
     switchCount,
   });
@@ -180,7 +184,7 @@ export function buildSessionSummary({ session, events = [], analyses = [] }) {
   const recommendations = [];
 
   if (breakdown.focusScore >= 85) {
-    summaryText = `Outstanding session! Alex maintained high focus on "${session.task_text}" with minimal interruptions.`;
+    summaryText = `Outstanding session! ${firstName} maintained high focus on "${session.task_text}" with minimal interruptions.`;
     recommendations.push('Keep up this great study routine.');
   } else if (breakdown.focusScore >= 65) {
     summaryText = `Productive session with moderate focus on "${session.task_text}". Some distraction or task switching occurred.`;

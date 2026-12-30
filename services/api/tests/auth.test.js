@@ -140,4 +140,26 @@ test('Auth Service Tests', async (t) => {
     assert.equal(linked.user.id, created.user.id);
     assert.equal(linked.user.auth_provider, 'local+google');
   });
+
+  await t.test('Rejects Google OAuth login across mismatched roles (409)', async () => {
+    const email = `role_mismatch_${Date.now()}@gmail.com`;
+    await upsertGoogleUser({
+      googleId: `google_sub_role_${Date.now()}`,
+      email,
+      name: 'Student Only',
+      role: UserRole.STUDENT,
+    });
+
+    await assert.rejects(
+      async () => {
+        await upsertGoogleUser({
+          googleId: `google_sub_role_${Date.now()}`,
+          email,
+          name: 'Student Only',
+          role: UserRole.PARENT,
+        });
+      },
+      { statusCode: 409 }
+    );
+  });
 });

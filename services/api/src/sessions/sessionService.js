@@ -99,6 +99,7 @@ export async function endSession(sessionId, user) {
     session: { ...session, ended_at: now },
     events: eventsRes.rows,
     analyses: analysesRes.rows,
+    studentName: user.name,
   });
 
   const finalFocusScore = summary.breakdown.focusScore;
@@ -219,6 +220,7 @@ export async function getSessionDetails(sessionId, user) {
     session,
     events: events.rows,
     analyses: analyses.rows,
+    studentName: session.student_name,
   });
 
   return {

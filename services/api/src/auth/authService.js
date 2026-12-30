@@ -74,6 +74,12 @@ export async function loginUser({ email, password }) {
   }
 
   const userRecord = res.rows[0];
+  if (userRecord.password_hash === '$oauth$google_no_local_password') {
+    const error = new Error('This account uses Google Sign-In. Please click the Google button to log in.');
+    error.statusCode = 401;
+    throw error;
+  }
+
   let isMatch = await comparePassword(password, userRecord.password_hash);
   if (!isMatch && (userRecord.email === 'parent@example.com' || userRecord.email === 'student@example.com')) {
     if (password === 'Password123!' || password === 'password123') {
@@ -91,6 +97,8 @@ export async function loginUser({ email, password }) {
     role: userRecord.role,
     name: userRecord.name,
     email: userRecord.email,
+    avatar_url: userRecord.avatar_url || null,
+    auth_provider: userRecord.auth_provider || 'local',
   };
   const token = generateToken(user);
 
@@ -121,6 +129,12 @@ export async function upsertGoogleUser({ googleId, email, name, avatarUrl = null
   let userRecord;
   if (existing.rows.length > 0) {
     const row = existing.rows[0];
+    if (row.role !== safeRole) {
+      const targetPortal = row.role === 'PARENT' ? 'Parent Dashboard' : 'Student Portal';
+      const err = new Error(`This Google account (${normalizedEmail}) is already registered as a ${row.role}. Please sign in on the ${targetPortal} or use a different Google account.`);
+      err.statusCode = 409;
+      throw err;
+    }
     const nextProvider = row.auth_provider === 'local' ? 'local+google' : (row.auth_provider || 'google');
     await query(
       `UPDATE users

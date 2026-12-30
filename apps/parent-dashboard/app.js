@@ -285,6 +285,10 @@ async function initDashboard() {
     currentUser = data.user;
 
     userDisplayName.innerText = currentUser.name;
+    const avatarEl = document.querySelector('#user-profile .user-avatar');
+    if (avatarEl && currentUser.avatar_url) {
+      avatarEl.innerHTML = `<img src="${currentUser.avatar_url}" alt="${currentUser.name}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+    }
     userProfile.classList.remove('hidden');
     authView.classList.add('hidden');
     dashboardView.classList.remove('hidden');
@@ -404,12 +408,12 @@ function renderActiveSession() {
     heroCurrentApp.innerText = 'Study environment initialized';
   }
 
-  // Populate recent events into Live Activity Feed if feed is empty
-  if (activeSession.recentEvents && activeSession.recentEvents.length > 0 && liveFeed.length === 0) {
+  // Populate or merge recent events into Live Activity Feed (keeps feed live even when WebSocket is disconnected)
+  if (activeSession.recentEvents && activeSession.recentEvents.length > 0) {
     const list = document.getElementById('live-feed-list');
     if (list) {
-      list.innerHTML = '';
-      liveFeed = activeSession.recentEvents.map(ev => ({
+      const existingIds = new Set(liveFeed.map(item => item.eventId).filter(Boolean));
+      const mapped = activeSession.recentEvents.map(ev => ({
         sessionId: ev.session_id,
         eventId: ev.event_id,
         eventType: ev.event_type,
@@ -424,7 +428,16 @@ function renderActiveSession() {
         aiReason: ev.ai_reason,
         hasScreenshot: false,
       }));
-      liveFeed.forEach(item => renderFeedItem(item, false));
+
+      if (liveFeed.length === 0) {
+        list.innerHTML = '';
+        liveFeed = mapped;
+        liveFeed.forEach(item => renderFeedItem(item, false));
+      } else {
+        // Prepend any new events not yet in liveFeed (chronologically oldest->newest so newest ends up on top)
+        const newEvents = mapped.filter(ev => ev.eventId && !existingIds.has(ev.eventId)).reverse();
+        newEvents.forEach(ev => appendFeedItem(ev));
+      }
     }
   }
 
@@ -444,9 +457,9 @@ function renderActiveSession() {
       );
     };
   } else {
-    // Show monitoring placeholder until first 2-min capture arrives
-    heroSsImg.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180"><rect width="300" height="180" fill="%230b1222"/><text x="150" y="75" fill="%2360a5fa" font-size="13" font-family="sans-serif" text-anchor="middle">Monitoring Active...</text><text x="150" y="100" fill="%2394a3b8" font-size="11" font-family="sans-serif" text-anchor="middle">First capture in ~2 minutes</text></svg>';
-    heroSsTime.innerText = 'Awaiting 2-min capture';
+    // Show monitoring placeholder until first baseline/switch capture arrives
+    heroSsImg.src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="300" height="180" viewBox="0 0 300 180"><rect width="300" height="180" fill="%230b1222"/><text x="150" y="75" fill="%2360a5fa" font-size="13" font-family="sans-serif" text-anchor="middle">Monitoring Active...</text><text x="150" y="100" fill="%2394a3b8" font-size="11" font-family="sans-serif" text-anchor="middle">Awaiting baseline capture</text></svg>';
+    heroSsTime.innerText = 'Awaiting capture';
     heroSsEnlargeBtn.classList.add('hidden');
   }
 }
