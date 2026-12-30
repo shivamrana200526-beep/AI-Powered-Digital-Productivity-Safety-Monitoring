@@ -1,135 +1,167 @@
-# AI-Powered Digital Productivity & Safety Monitoring System
-### (AI Study & Safety Coach)
+<div align="center">
 
-A Windows-first desktop and cloud platform that contextually analyzes whether a student's current computer activity is relevant to their assigned study task, while providing connected parents with real-time device supervision, safety alerts, and explainable study reports.
+# 🎓 AI-Powered Digital Productivity & Safety Monitoring System
 
----
+**AI Study & Safety Coach**
 
-## Architecture Overview
+*Context-aware student focus coaching, real-time parent supervision, and explainable study analytics.*
 
-- **Student Desktop Client (`apps/student-desktop`)**:
-  - Electron application with strict process isolation (`contextIsolation: true`, `nodeIntegration: false`).
-  - Active Window Monitor (PowerShell/Win32 user32 bridge detecting foreground apps and window titles).
-  - Privacy-preserving Input Tracker (aggregate interactions only, zero keystroke logging, idle detection).
-  - Context Capture Engine (event-driven with a 5-second cooldown debounce).
-  - Windows Service supervision adapter.
-  - Student UI for entering study tasks, tracking session status, and receiving non-blocking distraction reminders.
+[![CI](https://img.shields.io/github/actions/workflow/status/shivamrana200526-beep/AI-Powered-Digital-Productivity-Safety-Monitoring/ci.yml?branch=master&label=CI&logo=github)](https://github.com/shivamrana200526-beep/AI-Powered-Digital-Productivity-Safety-Monitoring/actions)
+[![Node.js](https://img.shields.io/badge/Node.js-18+-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
+[![Electron](https://img.shields.io/badge/Electron-31-47848F?logo=electron&logoColor=white)](https://www.electronjs.org/)
+[![Socket.IO](https://img.shields.io/badge/Socket.IO-Realtime-010101?logo=socket.io&logoColor=white)](https://socket.io/)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-- **Parent Dashboard (`apps/parent-dashboard`)**:
-  - Web dashboard with real-time Socket.IO alerts and device heartbeat monitors.
-  - Generates short-lived, single-use 6-character pairing codes.
-  - Supervised protection mode toggles.
-  - Reconstructable focus score breakdowns and chronological study session timelines.
+[Architecture](#-architecture) • [Quick Start](#-quick-start) • [Testing](#-testing) • [Database Schema](#-database-schema) • [Privacy & Ethics](#-privacy--ethical-monitoring-principles)
 
-- **Backend Services (`services/api`)**:
-  - Node.js & Express REST API with Socket.IO realtime server.
-  - Authentication and RBAC (`PARENT`, `STUDENT`) with JWT and bcrypt.
-  - Deterministic Decision Engine (conforming strictly to Specification Section 9).
-  - Productivity Engine calculating explainable focus scores:
-    $$\text{focusScore} = \text{clamp}\left(100 - \frac{\text{distractionMin}}{\text{sessionMin}}\times 50 - \frac{\text{idleMin}}{\text{sessionMin}}\times 30 - \text{switchPenalty}, 0, 100\right)$$
-  - Provider-agnostic Multimodal AI Adapter supporting **Google Gemini**, **OpenAI**, and deterministic **Mock** mode.
-  - PostgreSQL persistence supporting both native PostgreSQL (`DATABASE_URL`) and embedded `@electric-sql/pglite` for zero-dependency local runs.
+</div>
 
 ---
 
-## Quick Start Guide
-
-### 1. Prerequisites
-- Node.js 18+ (tested on Node.js v24.13.0)
-- npm 9+ (tested on npm 11.19.1)
-
-### 2. Installation
-Clone the repository and install all dependencies:
-```bash
-cd d:/AIPD
-npm install
-```
-
-### 3. Environment Configuration
-Copy the template configuration:
-```bash
-cp .env.example .env
-```
-
-Key environment variables:
-- `PORT=4000`: Backend API port.
-- `DATABASE_URL`: Optional PostgreSQL connection string (e.g. `postgresql://postgres:postgres@localhost:5432/aipd`). If left empty, embedded PGlite runs automatically with zero configuration!
-- `AI_PROVIDER=mock`: Set to `gemini` or `openai` to use live multimodal AI providers.
-- `GEMINI_API_KEY`: Required when `AI_PROVIDER=gemini`.
-- `OPENAI_API_KEY`: Required when `AI_PROVIDER=openai`.
-
-### 4. Running the Application
-
-#### Start Backend API & Web Dashboards
-```bash
-npm run start:api
-```
-Once started:
-- API Server: `http://localhost:4000`
-- Parent Dashboard: `http://localhost:4000/parent` (or run standalone via `npm run start:parent` on port 3000)
-- Student Desktop Web View: `http://localhost:4000/student`
-
-#### Launch Student Desktop in Electron
-```bash
-npm run start:student
-```
+A Windows-first desktop and cloud platform that contextually evaluates whether a student's active computer workflow aligns with their assigned study task—while giving connected parents real-time device supervision, safety alerts, and transparent, reconstructable focus reports.
 
 ---
 
-## Running the Automated Test Suite
+## 🏛️ Architecture
 
-The project includes unit and end-to-end integration tests covering authentication, pairing, AI schema validation, the deterministic decision engine, productivity scoring, desktop components, and complete session lifecycles.
+```mermaid
+flowchart LR
+    Student["Student Desktop Client\n(Electron • apps/student-desktop)"] -->|"REST + Socket.IO"| API["Backend API & Realtime Server\n(Express + Socket.IO • services/api)"]
+    Parent["Parent Dashboard\n(Web UI • apps/parent-dashboard)"] <-->|"Live Alerts & Heartbeats"| API
+    API -->|"Deterministic Engine +\nAI Adapter"| AI["AI Providers\n(Gemini / OpenAI / Mock)"]
+    API -->|"Persistence"| DB["PostgreSQL / Embedded PGlite\n(database/migrations)"]
+    API -.->|"Security Webhooks"| N8N["n8n Automation\n(Optional)"]
+```
 
-Execute all tests across all workspaces:
+### Core Workspaces
+
+| Workspace | Role & Highlights |
+| :--- | :--- |
+| **`apps/student-desktop`** | Electron client with strict process isolation (`contextIsolation: true`, `nodeIntegration: false`), Win32/PowerShell active-window monitor, aggregate interaction tracker (zero keylogging), 5-second debounced context capture, and non-blocking distraction reminders. |
+| **`apps/parent-dashboard`** | Real-time web dashboard over Socket.IO with live device heartbeats, single-use 6-character pairing codes, protection mode toggles, and chronological study timelines. |
+| **`apps/landing`** | Static product landing page. |
+| **`services/api`** | Express + Socket.IO server with JWT/bcrypt RBAC (`PARENT`, `STUDENT`), deterministic decision engine, provider-agnostic AI adapter (`gemini`, `openai`, `mock`), and dual PostgreSQL / embedded PGlite support. |
+| **`packages/*`** | Shared configuration (`@aipd/config`), type definitions (`@aipd/shared-types`), and Zod validation schemas (`@aipd/validation`). |
+
+### Explainable Focus Scoring
+
+Every session score is deterministically computed and reconstructable from the session timeline:
+
+$$\text{focusScore} = \text{clamp}\left(100 - \frac{\text{distractionMin}}{\text{sessionMin}}\times 50 - \frac{\text{idleMin}}{\text{sessionMin}}\times 30 - \text{switchPenalty},\ 0,\ 100\right)$$
+
+---
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- **Node.js** `18+` (tested on `v24.13.0`)
+- **npm** `9+`
+
+### Installation & Setup
+
+1. **Clone the repository**
+   ```bash
+   git clone https://github.com/shivamrana200526-beep/AI-Powered-Digital-Productivity-Safety-Monitoring.git
+   cd AI-Powered-Digital-Productivity-Safety-Monitoring
+   ```
+
+2. **Install workspace dependencies**
+   ```bash
+   npm install
+   ```
+
+3. **Configure environment variables**
+   ```bash
+   cp .env.example .env
+   ```
+   > **Zero-config database:** Leave `DATABASE_URL` empty to automatically run embedded **PGlite** with zero external database setup.
+
+4. **Start the application**
+   ```bash
+   # Start Backend API & Web Dashboards (port 4000)
+   npm run start:api
+
+   # Launch Student Desktop Electron App (in a separate terminal)
+   npm run start:student
+   ```
+   - **API Server:** `http://localhost:4000`
+   - **Parent Dashboard:** `http://localhost:4000/parent` (or standalone via `npm run start:parent`)
+   - **Student Web View:** `http://localhost:4000/student`
+
+---
+
+## ⚙️ Environment Variables
+
+| Variable | Default | Description |
+| :--- | :--- | :--- |
+| `PORT` | `4000` | Backend API & Socket.IO port |
+| `NODE_ENV` | `development` | `development` or `production` |
+| `DATABASE_URL` | *(empty)* | PostgreSQL connection string; uses embedded PGlite when omitted |
+| `SEED_DEMO_DATA` | `true` | Seeds demo parent and student accounts on startup |
+| `AI_PROVIDER` | `mock` | AI adapter mode: `mock`, `gemini`, or `openai` |
+| `GEMINI_API_KEY` | — | Required when `AI_PROVIDER=gemini` |
+| `OPENAI_API_KEY` | — | Required when `AI_PROVIDER=openai` |
+
+---
+
+## 🧪 Testing
+
+The monorepo includes unit and end-to-end integration tests covering authentication, pairing, AI schema validation, the deterministic decision engine, focus scoring, security PINs, and desktop monitoring components.
+
 ```bash
+# Run all workspace test suites
 npm test
-```
 
-Execute backend tests specifically:
-```bash
+# Run backend API tests only
 npm test -w @aipd/api
-```
 
-Execute desktop component tests:
-```bash
+# Run student desktop component tests only
 npm test -w @aipd/student-desktop
 ```
 
 ---
 
-## Database Entities & Schema
+## 🗄️ Database Schema
 
-The database consists of 11 normalized tables defined in `database/migrations/001_initial_schema.sql`:
-1. `users`: Authentication records with role constraint (`PARENT`, `STUDENT`).
-2. `devices`: Student computers, platform, online state, last heartbeat, protection mode.
-3. `parent_student_links`: Authorized relationships between parents and students.
-4. `pairing_codes`: Short-lived hashes (10-minute expiry) for device pairing.
-5. `study_sessions`: Student sessions, assigned task text, start/end timestamps, focus score.
-6. `activity_events`: Active window transitions, app names, window titles, idle events.
-7. `context_captures`: Screen capture metadata and storage references with retention limits.
-8. `ai_analyses`: Multimodal classification results (`RELEVANT`, `DISTRACTED`, `POTENTIALLY_HARMFUL`), confidence, risk level, factual reason.
-9. `notifications`: Persistent alerts for parents and students with severity levels.
-10. `study_reports`: Final session reports with reconstructable focus scores and breakdown metrics.
-11. `audit_logs`: Immutable audit trails for pairing, protection changes, and safety events.
+Defined across `database/migrations/` (11 normalized tables):
 
----
-
-## Pre-seeded Demo Accounts
-
-When starting the application with `SEED_DEMO_DATA=true` (or via `database/seed/seed.sql`), the following accounts are available:
-- **Parent Account**:
-  - Email: `parent@example.com`
-  - Password: `Password123!`
-- **Student Account**:
-  - Email: `student@example.com`
-  - Password: `Password123!`
-  - Linked Device: `Alex-Surface-Laptop`
+| Table | Purpose |
+| :--- | :--- |
+| `users` | Authentication records with `PARENT` / `STUDENT` role constraints |
+| `devices` | Student machines, platform, online state, heartbeat, protection mode |
+| `parent_student_links` | Authorized parent–student relationships |
+| `pairing_codes` | Short-lived, single-use hashed pairing codes (10-minute expiry) |
+| `study_sessions` | Assigned study tasks, timestamps, and final focus scores |
+| `activity_events` | Foreground window transitions, app names, window titles, idle events |
+| `context_captures` | Event-driven screen capture metadata with retention limits |
+| `ai_analyses` | Classification (`RELEVANT`, `DISTRACTED`, `POTENTIALLY_HARMFUL`), confidence, risk level |
+| `notifications` | Persistent parent and student alerts with severity levels |
+| `study_reports` | Final session reports with reconstructable breakdown metrics |
+| `audit_logs` | Immutable audit trail for pairing, protection changes, and safety events |
 
 ---
 
-## Privacy & Ethical Monitoring Principles
+## 🔑 Pre-Seeded Demo Accounts
 
-1. **No Keylogging**: Literal keystrokes are never intercepted, stored, or inspected. Only aggregate interaction counts are tracked.
-2. **Event-Driven Capture**: Continuous video streaming is prohibited. Captures only occur on foreground window switches with a 5-second cooldown debounce.
-3. **Transparent Reporting**: Every focus score deduction is explainable and reconstructable directly from the chronological event timeline.
-4. **Local Administrator Realism**: Application documentation explicitly acknowledges that Windows local administrators have operating system privileges to terminate user-space processes. Ethical application-level supervision and audit logging are implemented in place of unsafe malware techniques.
+When `SEED_DEMO_DATA=true` is enabled:
+
+| Role | Email | Password | Notes |
+| :--- | :--- | :--- | :--- |
+| **Parent** | `parent@example.com` | `Password123!` | Full dashboard & pairing access |
+| **Student** | `student@example.com` | `Password123!` | Linked device: `Alex-Surface-Laptop` |
+
+---
+
+## 🛡️ Privacy & Ethical Monitoring Principles
+
+1. **Zero Keylogging:** Literal keystrokes are never intercepted, stored, or inspected—only aggregate interaction counts and idle intervals are tracked.
+2. **Event-Driven Capture:** Continuous video streaming is prohibited; context captures occur only on foreground window switches with a 5-second cooldown debounce.
+3. **Explainable Scoring:** Every focus score deduction is directly traceable to the chronological session timeline.
+4. **Transparent Supervision:** Acknowledges OS-level local administrator boundaries on Windows and implements ethical application-level supervision and audit logging instead of intrusive kernel/malware techniques.
+
+---
+
+## 📄 License
+
+Licensed under the [MIT License](LICENSE).
