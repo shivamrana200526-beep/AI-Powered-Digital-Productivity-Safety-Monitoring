@@ -538,7 +538,7 @@ function initSocketConnection() {
 
   socket.on('device:paired', (data) => {
     fetchDevices();
-    alert(`New child device paired: ${data.deviceName}`);
+    showToast('Device Paired', `New child device paired: ${data.deviceName}`);
   });
 
   socket.on('device:heartbeat', (data) => {
@@ -941,7 +941,7 @@ async function updateProtection(deviceId, protectionEnabled) {
     }
     showSecurityToast('Security Shield', `Supervised Protection is now ${protectionEnabled ? 'ENABLED' : 'DISABLED'}.`);
   } catch (err) {
-    alert(err.message);
+    showToast('Protection Update Failed', err.message);
     fetchDevices();
   }
 }
@@ -982,7 +982,7 @@ async function generatePairingCode() {
       }
     }, 1000);
   } catch (err) {
-    alert(err.message);
+    showToast('Pairing Code Error', err.message);
   }
 }
 
@@ -1323,7 +1323,7 @@ async function loadReportDetail(reportId, sessionId) {
       });
     }
   } catch (err) {
-    alert('Failed to load report detail');
+    showToast('Report Error', 'Failed to load report detail.');
   }
 }
 
@@ -1545,7 +1545,7 @@ function copyPairingCode() {
       setTimeout(() => { btn.innerText = 'Copy Code 📋'; }, 2000);
     }
   }).catch(() => {
-    alert(`Pairing Code: ${code}`);
+    showToast('Pairing Code', `Copy this code to your child device: ${code}`);
   });
 }
 window.copyPairingCode = copyPairingCode;
@@ -1648,7 +1648,7 @@ function renderParentTasks() {
 
 function openAssignTaskModal() {
   if (devices.length === 0) {
-    alert('Please link your child\'s device first before assigning tasks.');
+    showToast('Device Required', 'Please link your child\'s device first before assigning tasks.');
     document.querySelector('[data-tab="devices"]').click();
     document.getElementById('generate-code-btn').click();
     return;
@@ -1692,9 +1692,9 @@ async function handleAssignTask(e) {
     if (form) form.reset();
     await fetchParentTasks();
 
-    alert(`Task "${title}" assigned to your child! It is now live on their screen.`);
+    showToast('Task Assigned', `"${title}" is now live on your child's screen.`);
   } catch (err) {
-    alert('Error: ' + err.message);
+    showToast('Task Error', err.message);
   }
 }
 window.handleAssignTask = handleAssignTask;
@@ -2026,7 +2026,7 @@ window.handleManagePinSubmit = async function(event) {
   }
 };
 
-window.showSecurityToast = function(title, message) {
+window.showToast = function(title, message, durationMs = 5000) {
   const toast = document.getElementById('security-toast-alert');
   const titleEl = document.getElementById('toast-title');
   const msgEl = document.getElementById('toast-message');
@@ -2035,10 +2035,15 @@ window.showSecurityToast = function(title, message) {
     msgEl.innerText = message;
     toast.classList.remove('hidden');
 
-    setTimeout(() => {
+    if (window._parentToastTimer) clearTimeout(window._parentToastTimer);
+    window._parentToastTimer = setTimeout(() => {
       if (toast) toast.classList.add('hidden');
-    }, 7000);
+    }, durationMs);
   }
+};
+
+window.showSecurityToast = function(title, message) {
+  window.showToast(title, message, 7000);
 
   // 1. Play alert chime via Web Audio API (zero audio file dependencies)
   try {

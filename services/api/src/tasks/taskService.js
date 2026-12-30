@@ -148,10 +148,18 @@ export async function listTasks(user) {
   }
 }
 
+const ALLOWED_TASK_STATUSES = ['PENDING', 'APPROVED', 'IN_PROGRESS', 'COMPLETED'];
+
 /**
- * Updates a task status
+ * Updates a task status with ownership/link authorization and status validation
  */
 export async function updateTaskStatus(taskId, newStatus, user) {
+  if (!ALLOWED_TASK_STATUSES.includes(newStatus)) {
+    const err = new Error(`Invalid task status. Allowed values: ${ALLOWED_TASK_STATUSES.join(', ')}`);
+    err.statusCode = 400;
+    throw err;
+  }
+
   const taskRes = await query(`SELECT * FROM tasks WHERE id = $1`, [taskId]);
   if (taskRes.rows.length === 0) {
     const err = new Error('Task not found');
@@ -160,6 +168,31 @@ export async function updateTaskStatus(taskId, newStatus, user) {
   }
 
   const task = taskRes.rows[0];
+
+  // Authorization: student must own the task; parent must be actively linked to the student
+  if (user.role === 'STUDENT') {
+    if (task.student_id !== user.id) {
+      const err = new Error('Unauthorized: You cannot modify another student\'s task.');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (newStatus === 'APPROVED') {
+      const err = new Error('Forbidden: Only a parent can approve tasks.');
+      err.statusCode = 403;
+      throw err;
+    }
+  } else if (user.role === 'PARENT') {
+    const linkRes = await query(
+      `SELECT 1 FROM parent_student_links WHERE parent_id = $1 AND student_id = $2 AND status = 'ACTIVE'`,
+      [user.id, task.student_id]
+    );
+    if (linkRes.rows.length === 0) {
+      const err = new Error('Unauthorized: Student is not linked to this parent.');
+      err.statusCode = 403;
+      throw err;
+    }
+  }
+
   const now = new Date().toISOString();
 
   await query(
